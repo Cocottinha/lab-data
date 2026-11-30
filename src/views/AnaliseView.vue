@@ -21,7 +21,7 @@ export default {
 
         const getParams = async () => {
             const tecnicaParams = route.params.id.split('-');
-            console.log(tecnicaParams);
+            console.log("params",tecnicaParams);
             return tecnicaParams;
         };
 
@@ -43,21 +43,44 @@ export default {
             }
         };
         const fetchData = async () => {
-            const params = await getParams();
-            
-            idProjeto.value = params[0];
-            post.value = await getPost(params[0]);
-            if (post.value && post.value.status === 200) {
-                
-                objetoAnalise.value = post.value.data.tipo_analises.find(tipo => tipo.Id_tipo_analise === parseInt(params[2]))
-                    .analises.find(analise => analise.id_analise === parseInt(params[3]));
-                if (objetoAnalise.value) {
-                         console.log("Objeto de análise encontrado:", objetoAnalise.value);
-                }
-            } else {
-                console.log("Impossível recuperar os dados!");
-            }
-        };
+    const params = await getParams();
+
+    idProjeto.value = params[0];
+    console.log("idprojeto", idProjeto.value);
+
+    post.value = await getPost(params[0]);
+    console.log("post", post.value);
+
+    if (post.value && post.value.status === 200) {
+        const listaTipos = post.value.data?.tipo_analises ?? [];
+        const tipoId = parseInt(params.at(-2), 10);
+        const analiseId = parseInt(params.at(-1), 10);
+
+        console.log("tipo_analises:", listaTipos, "tipoId:", tipoId, "analiseId:", analiseId);
+
+        const tipoEncontrado = listaTipos.find(
+            tipo => Number(tipo.Id_tipo_analise) === tipoId
+        );
+
+        if (!tipoEncontrado || !Array.isArray(tipoEncontrado.analises)) {
+            console.warn("Tipo de análise não encontrado ou sem lista de análises:", tipoId);
+            objetoAnalise.value = null;
+            return;
+        }
+
+        objetoAnalise.value = tipoEncontrado.analises.find(
+            analise => Number(analise.id_analise) === analiseId
+        ) ?? null;
+
+        if (objetoAnalise.value) {
+            console.log("Objeto de análise encontrado:", objetoAnalise.value);
+        } else {
+            console.warn("Análise não encontrada para id_analise:", analiseId);
+        }
+    } else {
+        console.log("Impossível recuperar os dados!");
+    }
+};
 
         onMounted(() => {
             fetchData();

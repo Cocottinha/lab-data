@@ -32,12 +32,12 @@ const fetchProjeto = async () => {
         'Authorization': `Bearer ${localStorage.getItem('auth-token')}`
       }
     });
-    
+
     if (response.status === 200) {
       // Se o backend usar API Resource, os dados vêm em response.data.data. 
       // Caso contrário, vêm direto em response.data. Essa linha resolve ambos os casos:
-      const dados = response.data.data ? response.data.data : response.data; 
-      
+      const dados = response.data.data ? response.data.data : response.data;
+
       // Mapeia os dados gerais do projeto
       projeto.value = {
         nome_projeto: dados.nome_projeto || '',
@@ -57,6 +57,115 @@ const fetchProjeto = async () => {
     alert('Não foi possível carregar os dados deste projeto.');
   } finally {
     isLoading.value = false;
+  }
+};
+
+const apagarPonto = async (pontoId) => {
+  if (!confirm('Tem certeza que deseja apagar este ponto de amostragem? Esta ação não pode ser desfeita.')) {
+    return;
+  }
+
+  try {
+    const response = await axios.delete(`${process.env.VUE_APP_API_URL}/pontos/${pontoId}`, {
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('auth-token')}`
+      }
+    });
+
+    if (response.status === 200) {
+      // Remove o ponto do array local para atualizar a interface
+      pontos.value = pontos.value.filter(ponto => ponto.ponto_id !== pontoId);
+      alert('Ponto de amostragem apagado com sucesso.');
+    }
+  } catch (error) {
+    console.error('Erro ao apagar o ponto:', error);
+    alert('Não foi possível apagar este ponto de amostragem.');
+  }
+};
+
+const BASE_URL = process.env.VUE_APP_API_URL || process.env.VUE_APP_APIPROJETOS?.replace(/\/projetos.*$/, '') || '';
+
+const getAnaliseEndpointConfig = (analise) => {
+  const mapa = {
+    Mapa: {
+      rota: 'mapas',
+      id: analise.id_mapa ?? analise.mapa_id ?? analise.id_analise
+    },
+    IRR: {
+      rota: 'irrs',
+      id: analise.id_IRR ?? analise.id_irr ?? analise.irr_id ?? analise.id_analise
+    },
+    Radiografia: {
+      rota: 'radiografias',
+      id: analise.id_radiografia ?? analise.radiografia_id ?? analise.id_analise
+    },
+    Hiperespectral: {
+      rota: 'hiperespectrais',
+      id: analise.id_Hiperespectral ?? analise.id_hiperespectral ?? analise.hiperespectral_id ?? analise.id_analise
+    }
+  };
+
+  return mapa[analise.$type] || null;
+};
+
+const apagarTecnica = async (pontoId, tecnicaId) => {
+  if (!confirm('Tem certeza que deseja apagar esta técnica? Esta ação não pode ser desfeita.')) {
+    return;
+  }
+
+  try {
+    const response = await axios.delete(`${BASE_URL}/tecnicas/${tecnicaId}`, {
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('auth-token')}`
+      }
+    });
+
+    if (response.status === 200) {
+      pontos.value = pontos.value.map(ponto => {
+        if (ponto.ponto_id === pontoId) {
+          return {
+            ...ponto,
+            tecnicas: (ponto.tecnicas || []).filter(tec => tec.tecnica_id !== tecnicaId)
+          };
+        }
+        return ponto;
+      });
+      alert('Técnica apagada com sucesso.');
+    }
+  } catch (error) {
+    console.error('Erro ao apagar a técnica:', error);
+    alert('Não foi possível apagar esta técnica.');
+  }
+};
+
+const apagarAnalise = async (tipoGrupo, analise) => {
+  const config = getAnaliseEndpointConfig(analise);
+  if (!config || !config.id) {
+    alert(`Tipo ou ID de análise inválido (${analise.$type || 'desconhecido'}).`);
+    return;
+  }
+
+  if (!confirm(`Tem certeza que deseja apagar a análise "${analise.nome || config.id}" (${analise.$type})?`)) {
+    return;
+  }
+
+  try {
+    const response = await axios.delete(`${BASE_URL}/${config.rota}/${config.id}`, {
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('auth-token')}`
+      }
+    });
+
+    if (response.status === 200) {
+      tipoGrupo.analises = (tipoGrupo.analises || []).filter(item => item !== analise);
+      alert(`Análise (${analise.$type}) apagada com sucesso.`);
+    }
+  } catch (error) {
+    console.error('Erro ao apagar a análise:', error);
+    alert('Não foi possível apagar esta análise.');
   }
 };
 
@@ -88,7 +197,7 @@ const handleUpdate = async () => {
     }
   } catch (error) {
     console.error('Erro detalhado do servidor:', error);
-    
+
     // Se o backend retornou o nosso objeto de erro customizado
     if (error.response && error.response.data && error.response.data.erro_real) {
       alert(`Erro no Backend:\n${error.response.data.erro_real}\nNo arquivo: ${error.response.data.arquivo} (Linha ${error.response.data.linha})`);
@@ -108,12 +217,12 @@ onMounted(() => {
 <template>
   <div class="edit-container">
     <div v-if="isLoading" class="loading">Carregando dados estruturados do projeto...</div>
-    
+
     <div v-else class="wrapper-edit">
       <h1>Editar Projeto (ID: {{ projetoId }}) ({{ projeto.nome_projeto }})</h1>
-      
+
       <form @submit.prevent="handleUpdate" class="main-form">
-        
+
         <fieldset class="section-card">
           <legend>Dados Gerais da Obra</legend>
           <div class="form-grid">
@@ -146,19 +255,24 @@ onMounted(() => {
 
         <fieldset class="section-card" v-if="pontos.length > 0">
           <legend>Pontos de Amostragem e Técnicas Relacionadas</legend>
-          
+
           <div v-for="ponto in pontos" :key="ponto.ponto_id" class="ponto-block">
+
             <div class="ponto-header">
-              <h3>{{ ponto.nome_ponto }} </h3>
+              <h3>{{ ponto.nome_ponto }}</h3>
+              <button type="button" class="btn-delete" @click="apagarPonto(ponto.ponto_id)">Apagar</button>
             </div>
-            
             <div class="tecnicas-container">
               <div v-for="tec in ponto.tecnicas" :key="tec.tecnica_id" class="tecnica-card">
-              
+
                 <div class="tecnica-title">
                   <span class="badge">{{ tec.$type }}</span>
                   <strong>{{ tec.nome_tecnica }}</strong>
-                </div>  
+                  <button type="button" class="btn-delete btn-delete-sm"
+                    @click="apagarTecnica(ponto.ponto_id, tec.tecnica_id)">
+                    Apagar
+                  </button>
+                </div>
                 <div class="tecnica-fields">
                   <div class="form-group-sub" v-if="tec.tempo !== undefined">
                     <label>Tempo:</label>
@@ -184,20 +298,32 @@ onMounted(() => {
                     <label>Colimador:</label>
                     <input type="number" v-model="tec.colimador">
                   </div>
+                  <div class="form-group-sub" v-if="tec.calibracaoA !== undefined">
+                    <label>Calibração A:</label>
+                    <input type="number" v-model="tec.calibracaoA">
+                  </div>
+                  <div class="form-group-sub" v-if="tec.calibracaoB !== undefined">
+                    <label>Calibração B:</label>
+                    <input type="number" v-model="tec.calibracaoB">
+                  </div>
                   <div class="form-group-sub" v-if="tec.tonalidade !== undefined">
                     <label>Tonalidade:</label>
                     <input type="text" v-model="tec.tonalidade">
                   </div>
-                  <div class="form-group-sub" v-if="tec.intervalo !== undefined">
-                    <label>Intervalo:</label>
-                    <input type="number" v-model="tec.intervalo">
+                  <div class="form-group-sub" v-if="tec.intervaloI !== undefined">
+                    <label>Intervalo I:</label>
+                    <input type="number" v-model="tec.intervaloI">
+                  </div>
+                  <div class="form-group-sub" v-if="tec.intervaloII !== undefined">
+                    <label>Intervalo II:</label>
+                    <input type="number" v-model="tec.intervaloII">
                   </div>
                   <div class="form-group-sub" v-if="tec.resolucao !== undefined">
                     <label>Resolução:</label>
                     <input type="number" v-model="tec.resolucao">
                   </div>
                   {{ console.log(tec.$type) }}
-                 <div v-if="tec.$type === 'MO'" class="aumentos-container">
+                  <div v-if="tec.$type === 'MO'" class="aumentos-container">
                     <div v-for="(img, index) in (tec.imagensEAumentos || tec.aumentos || [])" :key="index"
                       class="aumento-row">
 
@@ -231,10 +357,10 @@ onMounted(() => {
                     <textarea v-model="tec.resultado" rows="2" placeholder="Notas sobre a análise..."></textarea>
                   </div>
                   <router-link class="btn-grafico" :key="tec.nome_tecnica"
-                      v-if="tec.nome_tecnica.startsWith('FTIR') || tec.nome_tecnica.startsWith('XRF') || selectedOption === 'Todas'"
-                      :to="`/grafico/${projetoId}-${tec.nome_tecnica}`" target="_blank">
-                      <li>Exibir Gráfico</li>
-                    </router-link>
+                    v-if="tec.nome_tecnica.startsWith('FTIR') || tec.nome_tecnica.startsWith('XRF') || selectedOption === 'Todas'"
+                    :to="`/grafico/${projetoId}-${tec.nome_tecnica}`" target="_blank">
+                    <li>Exibir Gráfico</li>
+                  </router-link>
                 </div>
               </div>
             </div>
@@ -243,34 +369,38 @@ onMounted(() => {
 
         <fieldset class="section-card" v-if="tipoAnalises.length > 0">
           <legend>Configuração de Tipos de Análises</legend>
-          
+
           <div v-for="tipo in tipoAnalises" :key="tipo.Id_tipo_analise" class="tipo-analise-block">
             <h4>Grupo de Análise #{{ tipo.Id_tipo_analise }}</h4>
-            
+
             <div v-if="tipo.analises.length === 0" class="no-data">
               Nenhuma análise (Radiografia, Mapa, IRR ou Hiperespectral) vinculada a este grupo.
             </div>
-            
+
             <div v-else class="sub-analises-grid">
-              <div v-for="analise in tipo.analises" :key="analise.Analise_id" class="analise-item-card">
+              <div v-for="(analise, idx) in tipo.analises"
+                :key="analise.id_mapa ?? analise.id_IRR ?? analise.id_radiografia ?? analise.id_Hiperespectral ?? analise.id_analise ?? idx"
+                class="analise-item-card">
                 <div class="analise-item-header">
                   <span class="badge-blue">{{ analise.$type }}</span>
                   <input type="text" v-model="analise.nome" class="input-inline">
+                  <button type="button" class="btn-delete btn-delete-sm" @click="apagarAnalise(tipo, analise)">
+                    Apagar
+                  </button>
                 </div>
-                
+
                 <label>Descrição:</label>
                 <textarea v-model="analise.descricao" rows="2"></textarea>
 
                 <label>Parâmetros:</label>
                 <input type="text" v-model="analise.parametros">
+
+                <router-link class="btn-grafico"
+                  :to="`/analise/${projetoId}-${analise.nome}-${tipo.Id_tipo_analise}-${analise.id_analise}`"
+                  target="_blank">
+                  <li>Exibir Análise</li>
+                </router-link>
               </div>
-              <router-link class="btn-grafico" v-for="item in tipo.analises" 
-                    :key="item.id_analise" @click="handleAnaliseClick(item.id_analise)"
-                    
-                    :to="`/analise/${projetoId}-${item.nome}-${tipo.Id_tipo_analise}-${item.id_analise}`" target="_blank">
-                    <li>Exibir Análise</li>
-                      
-                  </router-link >
             </div>
           </div>
         </fieldset>
@@ -284,16 +414,24 @@ onMounted(() => {
           </button>
         </div>
       </form>
-    </div> </div> </template>
+    </div>
+  </div>
+</template>
 <style lang="scss" scoped>
 $bgColor: #f4f6f9;
 $cardBg: #ffffff;
 $primaryColor: #0056b3;
+
 .btn-grafico {
   text-decoration: none;
   color: $primaryColor;
   font-weight: 600;
-  &:hover { background-color: $primaryColor; color: white; }
+
+  &:hover {
+    background-color: $primaryColor;
+    color: white;
+  }
+
   transition: all 0.3s ease;
   list-style-type: none;
   padding: 8px 12px;
@@ -301,6 +439,7 @@ $primaryColor: #0056b3;
   border-radius: 4px;
   margin-top: 10px;
 }
+
 .inputs-inline-group {
   display: flex;
   gap: 15px;
@@ -339,6 +478,7 @@ $primaryColor: #0056b3;
     color: white;
   }
 }
+
 .edit-container {
   background-color: $bgColor;
   min-height: 100vh;
@@ -348,6 +488,7 @@ $primaryColor: #0056b3;
   border-radius: 12px;
   margin-bottom: 20px;
 }
+
 .aumento-row {
   display: flex;
   flex-direction: column; // Faz os inputs ficarem em cima e as ações embaixo
@@ -358,15 +499,17 @@ $primaryColor: #0056b3;
   border: 1px solid #e1e8ed;
   margin-bottom: 15px;
 }
-.analise-item-header{
+
+.analise-item-header {
   gap: 10px;
   display: flex;
   align-items: center;
 }
+
 .wrapper-edit {
   width: 100%;
   max-width: 1000px;
-  
+
   h1 {
     font-size: 26px;
     color: #2c3e50;
@@ -380,20 +523,22 @@ $primaryColor: #0056b3;
   flex-direction: column;
   gap: 30px;
 }
- textarea{
+
+textarea {
   height: 40px;
   border: 1px solid #ccc;
   border-radius: 6px;
   text-indent: 10px;
   padding: 4px;
- }
+}
+
 .section-card {
   background: $cardBg;
   border: none;
   border-radius: 12px;
   padding: 25px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-  
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+
   legend {
     font-weight: bold;
     font-size: 18px;
@@ -424,7 +569,11 @@ $primaryColor: #0056b3;
     border: 1px solid #ccc;
     border-radius: 6px;
     font-size: 15px;
-    &:focus { outline: none; border-color: $primaryColor; }
+
+    &:focus {
+      outline: none;
+      border-color: $primaryColor;
+    }
   }
 }
 
@@ -444,7 +593,11 @@ $primaryColor: #0056b3;
   background: transparent;
   border-bottom: 1px dashed #ccc;
   color: #2c3e50;
-  &:focus { outline: none; border-bottom-color: $primaryColor; }
+
+  &:focus {
+    outline: none;
+    border-bottom-color: $primaryColor;
+  }
 }
 
 .tecnicas-container {
@@ -487,8 +640,19 @@ $primaryColor: #0056b3;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  label { font-size: 12px; color: #777; font-weight: 600;}
-  input { padding: 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;}
+
+  label {
+    font-size: 12px;
+    color: #777;
+    font-weight: 600;
+  }
+
+  input {
+    padding: 6px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+  }
 }
 
 .full-width {
@@ -499,7 +663,13 @@ $primaryColor: #0056b3;
 /* Seção de Tipos de Análises */
 .tipo-analise-block {
   margin-bottom: 25px;
-  h4 { color: #7f8c8d; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;}
+
+  h4 {
+    color: #7f8c8d;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 5px;
+  }
 }
 
 .sub-analises-grid {
@@ -516,9 +686,21 @@ $primaryColor: #0056b3;
   display: flex;
   flex-direction: column;
   gap: 5px;
-  
-  label { font-size: 12px; font-weight: bold; margin-top: 5px; color: #666; }
-  input, textarea { padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+
+  label {
+    font-size: 12px;
+    font-weight: bold;
+    margin-top: 5px;
+    color: #666;
+  }
+
+  input,
+  textarea {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+  }
 }
 
 .badge-blue {
@@ -536,10 +718,18 @@ $primaryColor: #0056b3;
   background: transparent;
   border-bottom: 1px dashed #ccc;
   width: 70%;
-  &:focus { outline: none; border-bottom-color: #2e7d32; }
+
+  &:focus {
+    outline: none;
+    border-bottom-color: #2e7d32;
+  }
 }
 
-.no-data { font-size: 13px; color: #999; font-style: italic; }
+.no-data {
+  font-size: 13px;
+  color: #999;
+  font-style: italic;
+}
 
 .actions {
   display: flex;
@@ -556,17 +746,72 @@ button {
   cursor: pointer;
   font-weight: 600;
 
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 }
 
-.btn-cancel { background-color: #e0e0e0; color: #333; }
-.btn-save { background-color: $primaryColor; color: white; }
+.btn-cancel {
+  background-color: #e0e0e0;
+  color: #333;
+}
 
-textarea { resize: vertical; }
+.btn-save {
+  background-color: $primaryColor;
+  color: white;
+}
 
+textarea {
+  resize: vertical;
+}
+.ponto-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.btn-delete {
+  padding: 8px 16px;
+  font-size: 14px;
+  border-radius: 6px;
+  border: 1px solid #d32f2f;
+  background-color: #fff5f5;
+  color: #c62828;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background-color: #c62828;
+    color: #ffffff;
+  }
+}
+
+.btn-delete-sm {
+  padding: 5px 12px;
+  font-size: 12px;
+  margin-left: auto;
+}
 @media (max-width: 768px) {
-  .form-grid, .sub-analises-grid { grid-template-columns: 1fr; }
-  .tecnica-fields { grid-template-columns: repeat(2, 1fr); }
-  .full-width { grid-column: span 2; }
+
+  .form-grid,
+  .sub-analises-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tecnica-fields {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .full-width {
+    grid-column: span 2;
+  }
 }
 </style>

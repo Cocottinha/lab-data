@@ -2,6 +2,7 @@
 import axios from 'axios';
 import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router'; // Import the useRouter hook
+import ImagemComLoader from '@/components/ImagemComLoader.vue';
 
 const posts = ref([]);
 const currentPage = ref(1);
@@ -144,9 +145,11 @@ function formatDateToBrazilian(dateString) {
       @click="goToPost(item.projeto_id)"
       style="cursor: pointer;"
     >
-      <img v-if="item.imageExists" :src="`/files/ftp/${item.projeto_id}/${item.nome_imagem}${item.extensao_imagem}`"
+      <!-- <img v-if="item.imageExists" :src="`/files/ftp/${item.projeto_id}/${item.nome_imagem}${item.extensao_imagem}`"
         width="80%" height="75%" class="imgCard" :title="`${item.nome_projeto}`" />
-      <img v-else src="/files/notfound.png" width="80%" height="75%" class="imgCard" />
+      <img v-else src="/files/notfound.png" width="80%" height="75%" class="imgCard" /> -->
+      <ImagemComLoader :src="`/files/ftp/${item.projeto_id}/${item.nome_imagem}${item.extensao_imagem}`"
+        :alt="'Imagem do projeto'" mode="spinner" class="imgCard" />
       <div class="info">
         <h2>{{ item.nome_projeto }}</h2>
         <p>{{ item.nome_autor }}</p>
@@ -192,7 +195,8 @@ $bgColor: rgb(250 250 250);
   -webkit-box-shadow: 3px 3px 9px 1px rgba(0, 0, 0, 0.5);
   -moz-box-shadow: 3px 3px 9px 1px rgba(0, 0, 0, 0.5);
   box-shadow: 3px 3px 9px 1px rgba(0, 0, 0, 0.5);
-  &:hover { background-color: #0056b3; color: white; }
+  &:hover { background: -webkit-linear-gradient(360deg, var(--labcolor), #00f0ff); color: white; }
+  
 }
 .info{
   display: flex;

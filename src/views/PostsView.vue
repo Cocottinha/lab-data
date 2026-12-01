@@ -1,4 +1,5 @@
 <script setup>
+import ImagemComLoader from '@/components/ImagemComLoader.vue';
 import axios from 'axios';
 import { ref, onMounted, watch, computed } from 'vue';
 import { useRouter } from 'vue-router'; // Import the useRouter hook
@@ -16,14 +17,14 @@ const isAdmin = ref(false); // Assuming you have a way to determine if the user 
 
 const selectedTag = ref('');
 
-const checkImageExists = async (imageUrl) => {
-  try {
-    const response = await fetch(imageUrl);
-    return response.ok;
-  } catch (error) {
-    return false;
-  }
-};
+// const checkImageExists = async (imageUrl) => {
+//   try {
+//     const response = await fetch(imageUrl);
+//     return response.ok;
+//   } catch (error) {
+//     return false;
+//   }
+// };
 const checkAdminStatus = () => {
   // Substitua 'user-role' pela chave real que você usa para salvar o cargo do usuário
   const role = localStorage.getItem('user-type'); 
@@ -96,10 +97,10 @@ const getPosts = async (page = 1, query = '', sort = '') => {
     currentPage.value = dadosRetornados.current_page || 1;
     lastPage.value = dadosRetornados.last_page || 1;
 
-    for (const item of posts.value) {
-      const imageUrl = `/files/ftp/${item.projeto_id}/${item.projeto_id}${item.extensao_imagem}`;
-      item.imageExists = await checkImageExists(imageUrl);
-    }
+    // for (const item of posts.value) {
+    //   const imageUrl = `/files/ftp/${item.projeto_id}/${item.projeto_id}${item.extensao_imagem}`;
+    //   item.imageExists = await checkImageExists(imageUrl);
+    // }
   } catch (error) {
     console.error('Error fetching posts:', error);
 
@@ -194,13 +195,24 @@ function formatDateToBrazilian(dateString) {
     </div>
   </div>
 
-  <div v-if="isLoading" class="loading">Loading...</div>
+  <div v-if="isLoading" class="grid">
+  <div v-for="n in perPage" :key="n" class="postItem skeleton-card" aria-hidden="true">
+    <div class="skeleton-img"></div>
+    <div class="info">
+      <div class="skeleton-line skeleton-title"></div>
+      <div class="skeleton-line skeleton-text"></div>
+      <div class="skeleton-line skeleton-text-sm"></div>
+    </div>
+  </div>
+</div>
   <div v-else class="grid">
     <div class="postItem" v-for="item in projetosFiltrados" :key="item.projeto_id"
       @click="$router.push(`/post/${item.projeto_id}`)">
-      <img v-if="item.imageExists" :src="`/files/ftp/${item.projeto_id}/${item.nome_imagem}${item.extensao_imagem}`"
-        width="80%" height="75%" class="imgCard" :title="`${item.nome_projeto}`" />
-      <img v-else src="/files/notfound.png" width="80%" height="75%" class="imgCard" />
+      <!-- <img v-if="item.imageExists" :src="`/files/ftp/${item.projeto_id}/${item.nome_imagem}${item.extensao_imagem}`"
+        width="80%" height="75%" class="imgCard" :title="`${item.nome_projeto}`" /> -->
+      <!-- <img v-else src="/files/notfound.png" width="80%" height="75%" class="imgCard" /> -->
+       <ImagemComLoader :src="`/files/ftp/${item.projeto_id}/${item.nome_imagem}${item.extensao_imagem}`"
+        :alt="'Imagem do projeto'" mode="spinner" class="imgCard" />
       <div class="info">
         <h2>{{ item.nome_projeto }}</h2>
         <p>{{ item.nome_autor }}</p>
@@ -220,7 +232,46 @@ function formatDateToBrazilian(dateString) {
 
 <style lang="scss" scoped>
 $bgColor: rgb(250 250 250);
+.skeleton-card {
+  pointer-events: none;
+}
 
+.skeleton-img,
+.skeleton-line {
+  background: linear-gradient(90deg, #e6e9ef 25%, #f4f6f9 50%, #e6e9ef 75%);
+  background-size: 200% 100%;
+  animation: pulse-loading 1.4s infinite linear;
+  border-radius: 6px;
+}
+
+.skeleton-img {
+  width: calc(100% - 20px);
+  height: 235px;
+  margin: 10px 10px 0 10px;
+}
+
+.skeleton-title {
+  height: 20px;
+  width: 75%;
+  margin: 12px 0 8px 10px;
+}
+
+.skeleton-text {
+  height: 14px;
+  width: 55%;
+  margin: 6px 0 6px 10px;
+}
+
+.skeleton-text-sm {
+  height: 12px;
+  width: 35%;
+  margin: 6px 0 10px 10px;
+}
+
+@keyframes pulse-loading {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 .pesquisa {
   display: flex;
   flex-direction: row;
@@ -353,12 +404,13 @@ button:disabled {
 }
 
 .imgCard {
-  width: 320px;
-  object-fit: cover;
-  border-radius: 10px 10px 0 0;
-  padding-top: 10px;
-  padding-left: 10px;
-  padding-right: 10px;
+  width: 100%;
+  height: 305px;
+  max-height: 305px;
+  display: block;
+  overflow: hidden;
+  padding: 10px 10px 0 10px;
+  box-sizing: border-box;
 }
 
 .postItem {

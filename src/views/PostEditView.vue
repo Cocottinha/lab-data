@@ -276,35 +276,35 @@ onMounted(() => {
                 <div class="tecnica-fields">
                   <div class="form-group-sub" v-if="tec.tempo !== undefined">
                     <label>Tempo:</label>
-                    <input type="number" v-model="tec.tempo">
+                    <input type="number" step="any" v-model="tec.tempo">
                   </div>
                   <div class="form-group-sub" v-if="tec.tensao !== undefined">
                     <label>Tensão:</label>
-                    <input type="number" v-model="tec.tensao">
+                    <input type="number" step="any" v-model="tec.tensao">
                   </div>
                   <div class="form-group-sub" v-if="tec.corrente !== undefined">
                     <label>Corrente:</label>
-                    <input type="number" v-model="tec.corrente">
+                    <input type="number" step="any" v-model="tec.corrente">
                   </div>
                   <div class="form-group-sub" v-if="tec.aumento !== undefined">
                     <label>Aumento:</label>
-                    <input type="number" v-model="tec.aumento">
+                    <input type="number" step="any" v-model="tec.aumento">
                   </div>
                   <div class="form-group-sub" v-if="tec.objetiva !== undefined">
                     <label>Objetiva:</label>
-                    <input type="number" v-model="tec.objetiva">
+                    <input type="number" step="any" v-model="tec.objetiva">
                   </div>
                   <div class="form-group-sub" v-if="tec.colimador !== undefined">
                     <label>Colimador:</label>
-                    <input type="number" v-model="tec.colimador">
+                    <input type="number" step="any" v-model="tec.colimador">
                   </div>
                   <div class="form-group-sub" v-if="tec.calibracaoA !== undefined">
                     <label>Calibração A:</label>
-                    <input type="number" v-model="tec.calibracaoA">
+                    <input type="number" step="any" v-model="tec.calibracaoA">
                   </div>
                   <div class="form-group-sub" v-if="tec.calibracaoB !== undefined">
                     <label>Calibração B:</label>
-                    <input type="number" v-model="tec.calibracaoB">
+                    <input type="number" step="any" v-model="tec.calibracaoB">
                   </div>
                   <div class="form-group-sub" v-if="tec.tonalidade !== undefined">
                     <label>Tonalidade:</label>
@@ -312,15 +312,15 @@ onMounted(() => {
                   </div>
                   <div class="form-group-sub" v-if="tec.intervaloI !== undefined">
                     <label>Intervalo I:</label>
-                    <input type="number" v-model="tec.intervaloI">
+                    <input type="number" step="any" v-model="tec.intervaloI">
                   </div>
                   <div class="form-group-sub" v-if="tec.intervaloII !== undefined">
                     <label>Intervalo II:</label>
-                    <input type="number" v-model="tec.intervaloII">
+                    <input type="number" step="any" v-model="tec.intervaloII">
                   </div>
                   <div class="form-group-sub" v-if="tec.resolucao !== undefined">
                     <label>Resolução:</label>
-                    <input type="number" v-model="tec.resolucao">
+                    <input type="number" step="any" v-model="tec.resolucao">
                   </div>
                   {{ console.log(tec.$type) }}
                   <div v-if="tec.$type === 'MO'" class="aumentos-container">

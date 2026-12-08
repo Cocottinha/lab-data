@@ -40,7 +40,8 @@ const getPosts = async (page = 1, query = '', sort = '') => {
       throw new Error('Failed to fetch posts');
     }
 
-    posts.value = response.data.Dados;
+    posts.value = response.data.Dados.data;
+    console.log("Posts fetched:", posts.value);
     currentPage.value = response.data.Dados.current_page;
     lastPage.value = response.data.Dados.last_page;
 
@@ -189,7 +190,7 @@ $bgColor: rgb(250 250 250);
 .postItem {
   width: 500px;
   height: 230px;
-  border-radius: 20px;
+
   place-items: center;
   display: flex;
   -webkit-box-shadow: 3px 3px 9px 1px rgba(0, 0, 0, 0.5);
